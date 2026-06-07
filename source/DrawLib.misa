@@ -1,6 +1,7 @@
 bmk "Doc about"
 # Authors: lawrziepan
 # Purpose: Provides many functions for drawing vector shapes.
+# Version: 0.1
 
 sbmk "Convention"
 # General:
