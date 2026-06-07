@@ -1,0 +1,170 @@
+bmk "Doc about"
+# Authors: lawrziepan
+# Purpose: Provides many functions for drawing vector shapes.
+
+sbmk "Convention"
+# General:
+#   Always use program relative addresses
+#
+#   Pixel aligned means the vec2 has whole number fields, but the fields are still f32t.
+#   Do not use i32t fields in this case.
+#
+# Drawing:
+#   If a function specifies a vec2 parameter, then use the address to the x field of the vec2.
+#
+# Other:
+#   No functions in this library will draw anti-aliased, this is on purpose, for performance reasons.
+
+sbmk "TODO"
+# [-] Circle:
+#   [-] Create texture-targeted alternative to DrawPAcircle
+#   [-] Create non-pixel aligned circle drawer
+#
+# [-] Vec2:
+#   [-] Add arithmetic helper functions
+
+sbmk "Structs"
+# Structs:
+#
+# vec2:
+#   x: f32t
+#   y: f32t
+
+bmk "State"
+State:
+
+sbmk "FillColour"
+    .FillColour: emb u8t 90 # luma
+
+bmk "Circle"
+
+sbmk "DrawPAcircle(centre: vec2, radius: f32t)"
+## Author: lawrziepan
+## Draws a circle to the screen using a pixel-aligned centre and a float radius
+## Parameters:
+## > a0: centre
+## > a1: radius
+## Additional Implementation Notes:
+##  Because this function assumes a pixel-aligned centre, it actually only draws an eigth
+## of a circle, and copies it to the other 7 eigths. You can also use this with non-pixel
+## aligned circles, as it has very similar quality but is drawn much faster.
+DrawPAcircle:
+    vpsh a0..a1
+    vpsh s0..s9
+
+    lod f32t, s0, a0 # centre x
+    add a0, 4
+    lod f32t, s1, a0 # centre y
+    
+    lod u8t, s9, State.FillColour
+
+    mov s2, a1
+    fabs s2
+
+    mov t3, s2
+    mov s5, t3
+    fcei t3
+    fcti t3
+    neg s3, t3
+
+    fdiv s5, 2.0
+    fcei s5
+    fcti s5
+    neg s5
+    add s5, 1
+
+    fpow s8, s2, 2.0 # square radius
+
+    mov s4, s3 # counter
+    sub s4, 1
+    @loop:
+        cmp lte, s4, s5
+        jfs @endloop+
+
+        mov s6, s4
+        fctf s6 # y coordinate (0 centre)
+
+        mov s7, s6
+        fpow s7, 2.0
+        fsub s7, s8, s7
+        fsqrt s7 # x coordinate (0 centre)
+
+        fcei a2, s7
+        fmul a2, 2.0
+        fadd a2, -1.0
+        fcti a2
+
+        fsub t0, s1, s6
+        fsub t1, s0, s7
+
+        fflo t0
+        fcei t1
+
+        fcti t0
+        fcti t1
+
+        mov a0, t1
+        mov a1, t0
+        mov a3, 1
+        mov a4, s9
+        syscall SYS_DRAW_RECT # draw lower quarter
+
+        fadd t0, s1, s6
+        fcei t0
+        fcti t0
+
+        mov a1, t0
+        syscall SYS_DRAW_RECT # draw upper quarter
+
+        fcei a3, s7
+        fmul a3, 2.0
+        fadd a3, -1.0
+        fcti a3
+
+        fsub t0, s1, s7
+        fadd t1, s0, s6
+
+        fcei t0
+        fcei t1
+
+        fcti t0
+        fcti t1
+
+        mov a0, t1
+        mov a1, t0
+        mov a2, 1
+        mov a4, s9
+        syscall SYS_DRAW_RECT # draw left quarter
+
+        fsub t1, s0, s6
+        fflo t1
+        fcti t1
+        mov a0, t1
+        syscall SYS_DRAW_RECT # draw right quarter
+
+        inc s4
+        jmp @loop-
+    @endloop:
+
+    fmul s2, 0.5
+
+    # draw inner square
+    fsub a0, s0, s2
+    fsub a1, s1, s2
+
+    fcei a0
+    fcei a1
+
+    fcti a0
+    fcti a1
+
+    fmul a2, s2, 2.0
+    fflo a2
+    fcti a2
+    mov a3, a2
+    mov a4, s9
+    syscall SYS_DRAW_RECT
+
+    vpop s0..s9
+    vpop a0..a1
+    ret
