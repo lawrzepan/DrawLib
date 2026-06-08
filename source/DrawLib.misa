@@ -169,3 +169,68 @@ DrawPAcircle:
     vpop s0..s9
     vpop a0..a1
     ret
+
+# Bresenham's Alghorhithm for all octants 
+sbmk "Draw Line" 
+DrawLine: # (0: Ax, 1: Ay, 2: Bx, 3: By)
+    # Load into t-regs
+    mov t0, a0 # t0 = Ax
+    mov t1, a1 # t1 = Ay
+    mov t2, a2 # t2 = Bx
+    mov t3, a3 # t3 = By
+
+    # Calculate deltas
+    sub t4, t0, t2
+    abs t4 # t4 = dx
+    sub t5, t1, t3
+    abs t5
+    neg t5 # t5 = dy
+
+    mov t6, -1
+    cmp lt, t0, t2
+    mvc t6, 1 # t6 = sx
+
+    mov t7, -1
+    cmp lt, t1, t3
+    mvc t7, 1 # t7 = sy
+
+    add t8, t4, t5 # t8 = err
+
+    @loop:
+        cmp gte, t0, SCREEN_WIDTH
+        jtr @skip+
+        cmp gte, t1, SCREEN_HEIGHT
+        jtr @skip+
+        cmp lt, t0, 0
+        jtr @skip+
+        cmp lt, t1, 0
+        jtr @skip+
+
+        sbpx t0, t1, 255 # Plot Ax, Ay
+
+        @skip:
+
+        cmp eq, t0, t2 # If Ax = Bx...
+        jfs @continue+
+        cmp eq, t1, t3 # ... and Ay = By ...
+        jfs @continue+
+        jmp @rtn+ # ... then break
+        @continue:
+
+        add t9, t8, t8 # t9 = 2*err
+
+        cmp gte, t9, t5 # If 2 * err >= dy
+        add t10, t8, t5 # t10 = err + dy
+        mvc t8, t10 # err = err + dy
+        add t10, t0, t6 # t10 = Ax + sx
+        mvc t0, t10 # Ax = Ax + sx
+
+        cmp lte, t9, t4 # If 2 * err <= dx
+        add t10, t8, t4 # t10 = err + dx
+        mvc t8, t10 # err = err + dx
+        add t10, t1, t7 # t10 = Ay + sy
+        mvc t1, t10 # Ay = Ay + sy
+    yield
+    jmp @loop-
+    @rtn:
+ret
