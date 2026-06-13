@@ -1,28 +1,7 @@
 bmk "Doc about"
-# Authors: lawrziepan
+# Authors: @lawrziepan, @a.flatik
 # Purpose: Provides many functions for drawing vector shapes.
-# Version: 0.1
-
-sbmk "Convention"
-# General:
-#   Always use program relative addresses
-#
-#   Pixel aligned means the vec2 has whole number fields, but the fields are still f32t.
-#   Do not use i32t fields in this case.
-#
-# Drawing:
-#   If a function specifies a vec2 parameter, then use the address to the x field of the vec2.
-#
-# Other:
-#   No functions in this library will draw anti-aliased, this is on purpose, for performance reasons.
-
-sbmk "TODO"
-# [-] Circle:
-#   [-] Create texture-targeted alternative to DrawPAcircle
-#   [-] Create non-pixel aligned circle drawer
-#
-# [-] Vec2:
-#   [-] Add arithmetic helper functions
+# Version: 0.2
 
 sbmk "Structs"
 # Structs:
@@ -35,7 +14,7 @@ bmk "State"
 State:
 
 sbmk "FillColour"
-    .FillColour: emb u8t 90 # luma
+    .FillColour: emb u8t 100 # luma
 
 bmk "Circle"
 
@@ -49,14 +28,14 @@ sbmk "DrawPAcircle(centre: vec2, radius: f32t)"
 ##  Because this function assumes a pixel-aligned centre, it actually only draws an eigth
 ## of a circle, and copies it to the other 7 eigths. You can also use this with non-pixel
 ## aligned circles, as it has very similar quality but is drawn much faster.
-DrawPAcircle:
+.DrawPAcircle:
     vpsh a0..a1
     vpsh s0..s9
 
     lod f32t, s0, a0 # centre x
     add a0, 4
     lod f32t, s1, a0 # centre y
-    
+
     lod u8t, s9, State.FillColour
 
     mov s2, a1
@@ -170,14 +149,41 @@ DrawPAcircle:
     vpop a0..a1
     ret
 
-# Bresenham's Alghorhithm for all octants 
-sbmk "Draw Line" 
-DrawLine: # (0: Ax, 1: Ay, 2: Bx, 3: By)
+bmk "Line"
+Line:
+
+sbmk "DrawLine(A: vec2, B: vec2)"
+## Author: a.flatik
+## Bresenham's Alghorhithm for all octants
+## Parameters:
+## > a0 - vec2 A
+## > a1 - vec2 B
+## Additional Implementation Notes
+##  Rounds vec2 coordinates to the nearest whole pixel, non-destructively
+.DrawLine:
+
+
     # Load into t-regs
-    mov t0, a0 # t0 = Ax
-    mov t1, a1 # t1 = Ay
-    mov t2, a2 # t2 = Bx
-    mov t3, a3 # t3 = By
+    lod f32t, t0, a0 # t0 = Ax
+    add a0, 4
+    lod f32t, t1, a0 # t1 = Ay
+    
+    lod f32t, t2, a1 # t2 = Bx
+    add a1, 4
+    lod f32t, t3, a1 # t3 = By
+    
+    # Round positions
+    frou t0
+    frou t1
+    frou t2
+    frou t3
+    
+    fcti t0
+    fcti t1
+    fcti t2
+    fcti t3
+
+    lod u8t, t11, State.FillColour # load fill colour
 
     # Calculate deltas
     sub t4, t0, t2
@@ -206,7 +212,7 @@ DrawLine: # (0: Ax, 1: Ay, 2: Bx, 3: By)
         cmp lt, t1, 0
         jtr @skip+
 
-        sbpx t0, t1, 255 # Plot Ax, Ay
+        sbpx t0, t1, t11 # Plot Ax, Ay
 
         @skip:
 
